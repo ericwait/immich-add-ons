@@ -1,10 +1,8 @@
 # ==============================================================================
-# .gitignore — universal entries (Practices Playbook Pillars II, VI, VIII)
+# .gitignore — immich-add-ons
 # ==============================================================================
 
 # --- Secrets (Pillar II) -----------------------------------------------------
-# The real .env is machine-local and never committed. The negation keeps the
-# committed example — the actual contract — tracked despite the pattern above.
 .env
 .env.*
 !.env.example
@@ -21,36 +19,25 @@ Desktop.ini
 *~
 
 # --- Agent local state (Pillar V) --------------------------------------------
-# Ignore machine-local Claude state (.claude/settings.local.json, caches) while
-# keeping committed project skills under .claude/commands/ tracked.
 .claude/*
 !.claude/commands/
 !.claude/commands/**
 
-# --- Dependency + build output (FILL for your archetype) ----------------------
-# Web / JS / TS:
-#   node_modules/
-#   dist/
-#   .next/
-#   build/
-#
-# Python:
-#   .venv/
-#   __pycache__/
-#   *.egg-info/
-#   dist/
-#   build/
-#
-# Rust / Go / JVM:
-#   target/
-#   bin/
-#   out/
-#
-# Native (macOS / iOS / Android / Desktop):
-#   DerivedData/
-#   *.xcarchive
-#   .gradle/
-#   build/
+# --- Python -------------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# --- Web / Node / Vite --------------------------------------------------------
+web/node_modules/
+web/dist/
+*.tsbuildinfo
 
 # --- Test / coverage output ----------------------------------------------------
 htmlcov/
@@ -58,7 +45,5 @@ coverage/
 .coverage
 *.cover
 
-# --- Local data (Pillar VIII) ---------------------------------------------------
-# Real data never enters git — Playbook Pillar VIII. Exports, dumps, and
-# fixtures derived from production belong on disk only, never in a commit.
+# --- Local data (Pillar VIII) --------------------------------------------------
 data/

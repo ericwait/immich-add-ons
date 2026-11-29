@@ -1,90 +1,63 @@
-> Status: [FILL: draft / adopted] | Audience: new contributors and agents
-> bootstrapping a checkout | See also: [Testing.md](Testing.md),
-> [../README.md](../README.md)
+> Status: adopted | Audience: contributors bootstrapping a checkout |
+> See also: [Testing.md](Testing.md), [../README.md](../README.md)
 
 # Getting started
 
 ## Prerequisites
 
-Install on the host:
-
-- **Task runner:** `just` (and `pre-commit` for local commit hooks).
-- **Archetype runtime (pick what matches this project):**
-  - *Webapp / service:* [FILL: e.g. `docker` / container runtime; services and
-    tooling live in containers].
-  - *Library / package:* [FILL: e.g. `uv` / `mise` / `rustup` — pinned
-    project-local toolchain].
-  - *Native / desktop / mobile app:* [FILL: e.g. Xcode / Android SDK / Rust +
-    system libraries — pinned SDK/toolchain].
+- **Python 3.12+** and [`uv`](https://docs.astral.sh/uv/)
+- **Node.js 22+** and `npm`
+- **Task runner:** [`just`](https://github.com/casey/just)
+- **Containers:** Docker (for `just build` and sidecar deployment)
+- **Hooks:** `pre-commit` (installed automatically inside `.venv` via `uv sync`)
 
 ## Quick start
 
 ```bash
-git clone [FILL: repo URL]
-cd [FILL: repo directory]
+git clone https://github.com/ericwait/immich-add-ons.git
+cd immich-add-ons
 
-# If this project uses local runtime secrets (.env.example defines keys):
 cp .env.example .env
-# Generate local secrets — never share these values, never commit .env:
-openssl rand -hex 16
+# Edit .env to set IMMICH_URL and IMMICH_PATH_MAP for your NAS/library mounts
 
 just dev
 just doctor
 ```
 
-`just doctor` runs the read-only environment punch list and should end with
-`All green.` (or `SKIP` only for optional items). If a check fails, see
-Troubleshooting below before doing anything else.
+`just doctor` runs a read-only environment check and exits zero when every
+required check passes.
 
 ## What `just dev` does
 
-Idempotent — safe to re-run at any time, including on an already-working
-checkout:
+Idempotent bootstrap:
+1. Creates `.env` from `.env.example` if missing.
+2. Installs locked Python dependencies via `uv sync --locked` (or `uv sync`).
+3. Installs locked frontend dependencies via `npm --prefix web ci`.
+4. Installs `pre-commit` hooks if `.git` is present.
+5. Applies SQLite migrations (`just migrate`).
 
-- **Webapp / service:** materializes/validates `.env`, starts containerized
-  services (app + datastore + [FILL: cache, proxy, mail-catcher, …]), runs
-  `just migrate`, seeds realistic dev data if empty, and prints URLs and local
-  credentials.
-- **Library / package:** installs the pinned runtime and locked dependencies
-  into a project-local environment, ensures pre-commit hooks are installed, and
-  runs a quick smoke test.
-- **Native app:** verifies the pinned SDK and locked dependencies, prepares
-  local config/assets, and launches or prints instructions for running in
-  dev/simulator mode.
+## Running locally in dev mode
 
-## Install the commit hooks
-
-One-time, per clone:
+Run the FastAPI backend and Vite dev server in two terminals:
 
 ```bash
-pre-commit install
+uv run immich-addons serve --reload
+npm --prefix web run dev
 ```
 
-Without this, `just lint` and CI still catch everything — but you'll find out
-at push time instead of commit time.
-
-## Resetting
+Or build the frontend and run the unified server:
 
 ```bash
-just reset
+npm --prefix web run build
+uv run immich-addons serve
 ```
-
-Destructive: tears down local state (containers and volumes, virtualenvs, or
-build caches) and rebuilds from scratch via `just dev`. Asks for typed
-confirmation before doing anything — the friction is deliberate, not a bug.
-Use it whenever local state feels wrong; the environment is disposable by
-design.
 
 ## Troubleshooting
 
-[FILL: the traps that have actually cost someone time on this project —
-port conflicts, stale volumes, toolchain cache corruption, simulator reset. Add
-an entry the day something bites; a missing entry here means the next person
-rediscovers it the hard way.]
-
-## Where to go next
-
-- Running and writing tests: [Testing.md](Testing.md).
-- The full documentation map: [../README.md](../README.md).
-- Agent-facing conventions and gotchas: `../../CLAUDE.md` at the repository
-  root.
+- **Windows `bash.exe` / WSL error when running `just`:** `justfile` sets
+  `windows-shell` to `C:\Program Files\Git\bin\bash.exe`. Ensure Git for
+  Windows is installed at the standard location.
+- **HTTP 422 on rating/tag edits:** Verify `IMMICH_PATH_MAP` in `.env` maps
+  the Immich asset's `originalPath` prefix to a writable local/container path,
+  or set `XMP_REQUIRE_SIDECAR=false` if running strictly remote without disk
+  mounts.
