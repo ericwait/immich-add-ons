@@ -1,0 +1,33 @@
+services:
+  immich-add-ons:
+    container_name: immich_add_ons
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/ericwait/immich-add-ons:0.1.0
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - IMMICH_URL=${IMMICH_URL:-http://immich_server:2283}
+      - IMMICH_PATH_MAP=${IMMICH_PATH_MAP:-/external=/external,/data/library=/data/library,/external_video=/external_video}
+      - ADDONS_DB_PATH=/app/data/immich-addons.db
+      - XMP_REQUIRE_SIDECAR=${XMP_REQUIRE_SIDECAR:-true}
+    volumes:
+      - immich_addons_data:/app/data
+      # Mount the same host/NAS photo & video volumes used by Immich so XMP
+      # sidecars can be written directly alongside your original assets:
+      # - /path/to/external_photos:/external:rw
+      # - /path/to/library:/data/library:rw
+      # - /path/to/external_videos:/external_video:rw
+    restart: unless-stopped
+    networks:
+      - immich_default
+
+volumes:
+  immich_addons_data:
+
+networks:
+  immich_default:
+    external: true
