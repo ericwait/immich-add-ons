@@ -37,6 +37,7 @@ build/
 # --- Web / Node / Vite --------------------------------------------------------
 web/node_modules/
 web/dist/
+*.tsbuildinfo
 
 # --- Test / coverage output ----------------------------------------------------
 htmlcov/
