@@ -1,0 +1,144 @@
+name: Release
+
+# Practices Playbook Pillar VII — the release pipeline ships a tag that a
+# refuse-on-red preflight has already blessed; this workflow's job is to
+# build, smoke-test, and publish exactly that artifact.
+#
+# Tag push is the trigger: `v*` matches the tags a release flow creates
+# after it has verified the branch, the tree, and every local gate.
+# workflow_dispatch is the manual escape hatch — e.g. re-running a publish
+# after a registry outage, without cutting a new tag.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# Releases queue; they never cancel each other. A single shared group name —
+# not one keyed by ref or tag — means every release run waits in one line:
+# two releases publishing to the same registry/tag namespace at once is a
+# corruption risk, not a speed win.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Least privilege: add `id-token: write` if using OIDC trusted publishing
+# (e.g. PyPI/npm), `contents: write` if uploading GitHub Releases, or keep
+# `packages: write` for GHCR container pushes.
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  version:
+    name: Compute version
+    runs-on: ubuntu-latest
+    # FILL: uncomment once the step below has a real id producing a real
+    # output — an `outputs:` map pointing at a step that doesn't exist yet
+    # is a red herring that's worse than an honest gap.
+    # outputs:
+    #   semver: ${{ steps.gitversion.outputs.semVer }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the version is computed from the tag this run was
+          # triggered by, plus everything git knows about how it got there.
+          fetch-depth: 0
+
+      # --- Mode 1: History-computed version (GitVersion / hatch-vcs) ---------
+      # Best for services/containers where CI always builds from a git checkout.
+      # - uses: gittools/actions/gitversion/setup@v3
+      #   with:
+      #     versionSpec: "6.x"
+      # - id: gitversion
+      #   uses: gittools/actions/gitversion/execute@v3
+      # - run: echo "::notice title=Release version::${{ steps.gitversion.outputs.semVer }}"
+      #
+      # --- Mode 2: Manifest single-source + CI tag-equality gate -------------
+      # Required for libraries distributed via .git-less source tarballs
+      # (conda-forge, vcpkg, crates.io, PyPI sdist). Reads the single-source
+      # manifest version, proves it matches the `vX.Y.Z` tag and CHANGELOG.md,
+      # and emits `semver` for downstream build/publish steps:
+      # - id: manifest-version
+      #   run: |
+      #     tag_ver="${GITHUB_REF_NAME#v}"
+      #     # FILL: extract version from your manifest (pyproject.toml, Cargo.toml, VERSION, CMakeLists.txt)
+      #     manifest_ver="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' pyproject.toml | head -n 1)"
+      #     if [ "$tag_ver" != "$manifest_ver" ]; then
+      #       echo "ERROR: git tag (${tag_ver}) != manifest version (${manifest_ver})" >&2
+      #       exit 1
+      #     fi
+      #     grep -q "^## \[${tag_ver}\]" CHANGELOG.md || {
+      #       echo "ERROR: CHANGELOG.md missing section for ${tag_ver}" >&2
+      #       exit 1
+      #     }
+      #     echo "semver=${tag_ver}" >> "$GITHUB_OUTPUT"
+      #     echo "::notice title=Release version::${tag_ver}"
+
+  build-and-publish:
+    name: Build, smoke test, and publish
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # No re-review happens in this workflow, deliberately. The full gate
+      # (changelog gate, e2e, accessibility, vulnerability scan) already ran
+      # and passed on the PR into `main` that produced this tag. This
+      # workflow ships; it doesn't judge.
+
+      # =======================================================================
+      # FILL ONE ARCHETYPE BELOW (delete the two you don't use):
+      # Always stamp the computed version into the built artifact itself, and
+      # run a smoke test BEFORE publishing.
+      # =======================================================================
+
+      # --- Archetype A: Webapp / Container Service (GHCR) --------------------
+      # - name: Build container image
+      #   run: |
+      #     docker build \
+      #       --build-arg VERSION="${{ needs.version.outputs.semver }}" \
+      #       -t "app:${{ needs.version.outputs.semver }}" .
+      # - name: Smoke test (starts, non-root, config parses)
+      #   run: |
+      #     docker run -d --name smoke "app:${{ needs.version.outputs.semver }}"
+      #     sleep 5
+      #     docker inspect -f '{{.State.Running}}' smoke | grep -q true
+      #     test "$(docker exec smoke id -u)" != "0"
+      #     docker exec smoke [FILL: config-check command]
+      #     docker rm -f smoke
+      # - uses: docker/login-action@v3
+      #   with:
+      #     registry: ghcr.io
+      #     username: ${{ github.actor }}
+      #     password: ${{ secrets.GITHUB_TOKEN }}
+      # - run: docker push "app:${{ needs.version.outputs.semver }}"
+
+      # --- Archetype B: Library / Package (PyPI / npm / crates.io) -----------
+      # - name: Build distribution artifact
+      #   run: just build   # e.g. `uv build`, `npm pack`, `cargo package`
+      # - name: Smoke test artifact in clean environment
+      #   run: |
+      #     # Python example:
+      #     #   uvx twine check dist/*
+      #     #   uv run --isolated --with dist/*.whl python -c "import pkg; print(pkg.__version__)"
+      #     # Node example:
+      #     #   npm pack --dry-run
+      #     #   npx --yes ./pkg-*.tgz --version
+      # - name: Publish package
+      #   run: [FILL: publish command, e.g. `uv publish`, `npm publish`, `cargo publish`]
+
+      # --- Archetype C: Native / Desktop / Mobile App (GitHub Release) -------
+      # (Consider a matrix over macos-latest / ubuntu-latest / windows-latest)
+      # - name: Build release binary / app bundle
+      #   run: just build
+      # - name: Smoke test binary / signature
+      #   run: |
+      #     # Verify stamped version & integrity before uploading:
+      #     #   ./dist/app --version | grep -F "${{ needs.version.outputs.semver }}"
+      #     #   codesign --verify --deep --strict dist/MyApp.app   # macOS
+      # - name: Upload release assets
+      #   env:
+      #     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      #   run: |
+      #     gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag --generate-notes

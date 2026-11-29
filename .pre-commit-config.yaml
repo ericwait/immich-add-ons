@@ -1,0 +1,80 @@
+# Practices Playbook Pillar VI — commit-time enforcement, the first of two
+# layers. Hooks run the formatter, the linter, the drift check, sibling agent
+# context sync, and a secret scanner before a commit is even created; CI
+# (.github/workflows/ci.yml) is the second layer, running the same checks so
+# nothing that skipped the hook (`--no-verify`, a teammate who hasn't installed
+# hooks yet) reaches a pull request unchecked either.
+#
+# Install once per clone:
+#
+#   pre-commit install
+#
+# PIN RULE — read this before bumping anything: every hook `rev` below must
+# match the version your lockfile carries for that same tool (the ruff hook
+# rev matches the ruff version in your lockfile, the eslint hook matches your
+# package.json's, and so on). Bump the lockfile and the hook rev in the same
+# commit. If they drift apart, "formatted" stops meaning the same thing
+# locally and in CI, and you get hook-passes-CI-fails (or the reverse) for no
+# reason anyone can see from the diff.
+repos:
+  # Real, working, and language-agnostic: gitleaks scans staged changes for
+  # hardcoded secrets before they can ever become a commit. Matches the pinned
+  # gitleaks version in .github/workflows/ci.yml (Playbook Pillar II).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+
+  # Real, working, and language-agnostic: keeps sibling agent context files
+  # (GEMINI.md, AGENTS.md, .cursorrules) identical to CLAUDE.md (Pillar V).
+  # (If a repo intentionally carries tool-specific frontmatter in a sibling,
+  # switch `cmp -s` to `diff <(grep '^## ' CLAUDE.md) <(grep '^## ' "$f")`.)
+  - repo: local
+    hooks:
+      - id: agent-file-sync
+        name: Sibling agent context sync
+        language: system
+        entry: >-
+          bash -c 'if [ -f CLAUDE.md ]; then for f in GEMINI.md AGENTS.md .cursorrules; do
+          if [ -f "$f" ] && ! cmp -s CLAUDE.md "$f"; then
+          echo "ERROR: $f drifted from CLAUDE.md — update both in the same commit." >&2; exit 1;
+          fi; done; fi'
+        pass_filenames: false
+
+  # ---------------------------------------------------------------------------
+  # FILL: formatter + linter for your language. Exactly one example is shown
+  # per hook below, commented out and clearly marked — uncomment the one that
+  # matches your stack (or add your own) and delete the rest. Pin `rev` to
+  # match your lockfile, per the PIN RULE above.
+  # ---------------------------------------------------------------------------
+
+  # EXAMPLE for a Python project using ruff (formatter + linter in one tool):
+  # - repo: https://github.com/astral-sh/ruff-pre-commit
+  #   rev: v0.8.0  # FILL: match the ruff version pinned in your lockfile
+  #   hooks:
+  #     - id: ruff
+  #       args: [--fix]
+  #     - id: ruff-format
+
+  # EXAMPLE for a JS/TS project using eslint + prettier:
+  # - repo: https://github.com/pre-commit/mirrors-eslint
+  #   rev: v9.15.0  # FILL: match the eslint version pinned in your lockfile
+  #   hooks:
+  #     - id: eslint
+  # - repo: https://github.com/pre-commit/mirrors-prettier
+  #   rev: v3.3.3  # FILL: match the prettier version pinned in your lockfile
+  #   hooks:
+  #     - id: prettier
+
+  # ---------------------------------------------------------------------------
+  # FILL: contract / schema drift hook — the same check CI's `check-drift`
+  # job runs (see ci.yml), but at commit time, before the drift ever leaves
+  # your machine. Uncomment and fill in the real command.
+  # ---------------------------------------------------------------------------
+  # - repo: local
+  #   hooks:
+  #     - id: check-drift
+  #       name: Contract / schema drift check
+  #       language: system
+  #       entry: just check-drift
+  #       pass_filenames: false

@@ -1,0 +1,269 @@
+name: CI
+
+# Practices Playbook Pillar VI — CI is tiered by risk and cost, and it
+# triggers on pull requests, not pushes, so no minutes are spent twice.
+#
+# Deliberately no `push:` trigger: a branch with an open PR fires the
+# `pull_request` event on every push to it already; adding a `push:` trigger
+# would run this entire matrix a second time for the same commit. A branch
+# with no open PR yet has nothing worth gating (nobody is about to merge it),
+# so it correctly spends zero minutes either way. `workflow_dispatch` is the
+# escape hatch for re-running the gate without pushing an empty commit.
+on:
+  pull_request:
+  workflow_dispatch:
+
+# One in-flight run per ref. A new push to the same PR makes the previous
+# run's result moot before it finishes, so cancel it rather than let two runs
+# race for the same status checks.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege at the top level: every job inherits read-only unless it
+# declares more. None of the jobs below need more.
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # FAST TIER — every PR, every push to a PR. Minutes-not-hours by design:
+  # secret scan, ops validation, lint, types, drift, unit, integration.
+  #
+  # LFS HYGIENE (Playbook Pillar VIII): if this repo stores large binary test
+  # fixtures in Git LFS, keep `lfs: false` (actions/checkout's default) on all
+  # fast-tier jobs (`lint`, `typecheck`, `check-drift`, `unit-tests`) so routine
+  # PR pushes never exhaust GitHub LFS bandwidth. Enable `lfs: true` ONLY on
+  # `integration-tests` or `e2e-tests` jobs that actually read those fixtures.
+  # ---------------------------------------------------------------------------
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Download the pinned binary directly (matching .pre-commit-config.yaml)
+      # rather than adding a third-party marketplace action link.
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | tar -xz -C /usr/local/bin gitleaks
+
+      - name: Scan git history for secrets
+        run: gitleaks git --redact --verbose .
+
+  ops-validate:
+    name: Validate ops artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Download the pinned binary directly rather than a third-party
+      # "setup-actionlint" marketplace action — one fewer supply-chain link
+      # for a tool that already ships versioned, checksummed release
+      # binaries of its own. Bump this pin deliberately; check
+      # https://github.com/rhysd/actionlint/releases for current.
+      - name: Install actionlint
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash | bash -s -- 1.7.12
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Lint workflows
+        run: actionlint -color
+
+      - name: Syntax-check ops scripts
+        run: bash -n ops/bootstrap-repo.sh
+
+      # Pillar V: sibling agent files must never silently drift from CLAUDE.md.
+      # (If a repo intentionally carries tool-specific frontmatter in a sibling,
+      # adjust this check to enforce identical `## ` section headings via
+      # `diff <(grep '^## ' CLAUDE.md) <(grep '^## ' "$sibling")`.)
+      - name: Verify sibling agent context sync
+        run: |
+          if [ -f CLAUDE.md ]; then
+            for sibling in GEMINI.md AGENTS.md .cursorrules; do
+              if [ -f "$sibling" ] && ! cmp -s CLAUDE.md "$sibling"; then
+                echo "ERROR: ${sibling} has drifted from CLAUDE.md — update both in the same commit." >&2
+                exit 1
+              fi
+            done
+          fi
+
+      # FILL: parse/validate your deployment or packaging artifacts before release:
+      # - Webapp / service: `docker compose -f docker-compose.yml config --quiet`
+      # - Library / package: validate pyproject.toml / package.json / Cargo.toml metadata
+      # - Native app: validate Info.plist / app manifest / entitlement files
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain (pinned via lockfile)
+      # - run: just lint
+
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain (pinned via lockfile)
+      # - run: just typecheck
+
+  check-drift:
+    name: Contract / schema drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain (pinned via lockfile)
+      # - run: just check-drift
+      # Must fail if committed generated artifacts disagree with their sources:
+      # - Webapp / service: ORM models vs committed migrations
+      # - Library / package: public API / OpenAPI / protobuf / type bindings / lockfile
+      # - Native app: local persistence schema / generated bindings
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain (pinned via lockfile)
+      # - run: just test unit
+
+  integration-tests:
+    name: Integration tests
+    runs-on: ubuntu-latest
+
+    # Webapp / service example: run the real engine at the production major
+    # version — substitutes let schema changes lie (Playbook Pillar IV).
+    # services:
+    #   datastore:
+    #     image: postgres:16
+    #     env:
+    #       POSTGRES_USER: app
+    #       POSTGRES_PASSWORD: app
+    #       POSTGRES_DB: app_test
+    #     ports:
+    #       - 5432:5432
+    #     options: >-
+    #       --health-cmd="pg_isready -U app"
+    #       --health-interval=10s
+    #       --health-timeout=5s
+    #       --health-retries=5
+    #
+    # Library / native app note: test against real filesystem/OS/IPC/simulator
+    # boundaries; switch `runs-on:` to a matrix (e.g. macos-latest, ubuntu-latest,
+    # windows-latest) when platform parity matters.
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain (pinned via lockfile)
+      # - run: just test integration
+
+  # ---------------------------------------------------------------------------
+  # FULL GATE — only on workflow_dispatch, or a PR whose base is `main` (i.e.
+  # the develop-to-main release PR or a hotfix PR).
+  # ---------------------------------------------------------------------------
+
+  changelog-gate:
+    name: Changelog gate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify CHANGELOG.md release entry
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch origin "$BASE_REF"
+            if ! git diff --name-only "origin/${BASE_REF}...HEAD" | grep -qx "CHANGELOG.md"; then
+              echo "ERROR: PRs targeting '${BASE_REF}' must update CHANGELOG.md with a ## [X.Y.Z] section." >&2
+              exit 1
+            fi
+            if ! git diff "origin/${BASE_REF}...HEAD" -- CHANGELOG.md | grep -Eq '^\+## \[[0-9]+\.[0-9]+\.[0-9]+\]'; then
+              echo "ERROR: CHANGELOG.md diff must add a versioned release heading (## [X.Y.Z])." >&2
+              exit 1
+            fi
+          else
+            grep -Eq '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md || {
+              echo "ERROR: CHANGELOG.md has no versioned release heading (## [X.Y.Z])." >&2
+              exit 1
+            }
+          fi
+
+  e2e-tests:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL: install just + your toolchain, then run `just test e2e` (or `just e2e`):
+      # - Webapp / service: start stack (`just up`) + browser/a11y gate (`axe`)
+      # - Library / package: build artifact (`just build`), install into clean venv/env, run consumer smoke test
+      # - Native app: build bundle (`just build`), launch in simulator/UI harness + a11y gate
+
+  vuln-scan:
+    name: Vulnerability scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.base_ref == 'main'
+    steps:
+      - uses: actions/checkout@v4
+
+      # FILL for your archetype:
+      #
+      # Archetype A — Webapp / Container Service:
+      # - run: just build   # builds production image e.g. app:scan
+      # - uses: aquasecurity/trivy-action@0.28.0
+      #   with:
+      #     image-ref: "app:scan"
+      #     severity: "HIGH,CRITICAL"
+      #     exit-code: "1"
+      #     ignore-unfixed: true
+      #     # Cache disabled deliberately: per-ref Trivy DB snapshots blow through
+      #     # the 10 GB repo cache cap and evict live caches via LRU.
+      #     cache: false
+      #
+      # Archetype B — Library / Package:
+      # - run: pip-audit --strict   # or `npm audit --audit-level=high`, `cargo audit`
+      #
+      # Archetype C — Native App:
+      # - uses: aquasecurity/trivy-action@0.28.0
+      #   with:
+      #     scan-type: "fs"
+      #     scan-ref: "."
+      #     severity: "HIGH,CRITICAL"
+      #     exit-code: "1"
+      #     ignore-unfixed: true
+      #     cache: false
+
+  version:
+    name: Compute version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, not the default shallow clone: a history-derived
+          # version is computed from tags and commit distance since the last tag.
+          fetch-depth: 0
+
+      # FILL: your version tool (e.g. GitVersion, hatch-vcs, setuptools-scm):
+      # - uses: gittools/actions/gitversion/setup@v3
+      #   with:
+      #     versionSpec: "6.x"
+      # - id: gitversion
+      #   uses: gittools/actions/gitversion/execute@v3
+      # - run: echo "computed version ${{ steps.gitversion.outputs.semVer }}"

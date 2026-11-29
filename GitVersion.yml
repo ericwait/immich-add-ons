@@ -1,0 +1,57 @@
+# Practices Playbook Pillar VII — two supported single-source versioning modes:
+#
+#   1. History-computed (this file, semantic-release, hatch-vcs, setuptools-scm)
+#      Best for deployed services, webapps, and containers where CI builds from a
+#      full git checkout (`fetch-depth: 0`) and merge commits are enforced.
+#      Coupling: assumes merge commits, NEVER squash — squash-merging erases
+#      the merge history GitVersion reads (set VERSION_MODE=gitversion in
+#      ops/bootstrap-repo.sh).
+#
+#   2. Manifest single-source + CI tag-equality gate
+#      Required for libraries distributed via tarball-based ecosystems
+#      (conda-forge, vcpkg, crates.io, PyPI sdist) where downstream builders
+#      compile from GitHub release source tarballs that contain NO `.git`
+#      directory. If you choose Mode 2, delete this file, set
+#      `VERSION_MODE=manifest` when running ops/bootstrap-repo.sh, and enable
+#      the manifest tag-equality gate in .github/workflows/release.yml.
+
+# Start from the built-in GitHubFlow preset (one long-lived integration
+# branch, short-lived feature/fix/docs branches, releases cut from main)
+# rather than defining every branch rule from scratch.
+workflow: GitHubFlow/v1
+
+# The version to report before the first tag exists anywhere in history.
+# Once the first real tag lands (v0.1.0 or whatever it actually is), this
+# stops mattering — it's only a fallback for a repository with nothing yet
+# to compute a version from.
+next-version: 0.1.0
+
+# Accept tags with or without a leading "v" (both v1.2.3 and 1.2.3 parse), so
+# the release flow isn't locked into one spelling by this file alone.
+tag-prefix: 'v?'
+
+branches:
+  # develop is the integration branch every feature/fix/docs PR lands on
+  # first (see CONTRIBUTING.md for the full branch model). Its builds are
+  # pre-releases, never the real version bump — the real bump lands only
+  # when develop is released to main, via the develop-to-main PR and the tag
+  # that follows it (release.yml).
+  develop:
+    # Every version computed on this branch carries the "alpha" pre-release
+    # label, so a develop build reads as e.g. 0.2.0-alpha.7 — unmistakably a
+    # pre-release, however far ahead of the last tag it is.
+    label: alpha
+    # Each commit on develop bumps the patch component that feeds the
+    # pre-release counter (the ".7" above): small, continuous movement. The
+    # real major/minor/patch decision is made deliberately at release time,
+    # not inferred commit-by-commit here.
+    increment: Patch
+    # ContinuousDelivery: every commit produces a versioned, potentially
+    # shippable pre-release build — as opposed to ContinuousDeployment
+    # (every commit auto-deploys) or ManualDeployment (versioned, but not
+    # implicitly releasable).
+    mode: ContinuousDelivery
+    # develop's version is computed relative to main's history — the branch
+    # it will eventually be released into — not relative to itself.
+    source-branches:
+      - main
