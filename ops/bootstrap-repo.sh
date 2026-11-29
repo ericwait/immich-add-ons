@@ -85,7 +85,7 @@ DEVELOP_BRANCH="develop"
 #         REQUIRED_APPROVING_REVIEW_COUNT=0 ops/bootstrap-repo.sh
 # ---------------------------------------------------------------------------
 
-VERSION_MODE="${VERSION_MODE:-gitversion}"
+VERSION_MODE="${VERSION_MODE:-manifest}"
 if [[ "${VERSION_MODE}" != "gitversion" && "${VERSION_MODE}" != "manifest" ]]; then
   echo "ERROR: VERSION_MODE must be 'gitversion' or 'manifest' (got '${VERSION_MODE}')." >&2
   exit 1
@@ -116,27 +116,25 @@ fi
 REQUIRED_STATUS_CHECKS_DEVELOP=(
   "Secret scan"
   "Validate ops artifacts"
-  # FILL: uncomment as you enable each fast-tier job in ci.yml:
-  # "Lint"
-  # "Type check"
-  # "Contract / schema drift"
-  # "Unit tests"
-  # "Integration tests"
+  "Lint"
+  "Type check"
+  "Contract / schema drift"
+  "Unit tests"
+  "Integration tests"
 )
 
 REQUIRED_STATUS_CHECKS_MAIN=(
   "Secret scan"
   "Validate ops artifacts"
   "Changelog gate"
-  # FILL: uncomment as you enable fast-tier & full-gate jobs in ci.yml:
-  # "Lint"
-  # "Type check"
-  # "Contract / schema drift"
-  # "Unit tests"
-  # "Integration tests"
-  # "End-to-end tests"
-  # "Vulnerability scan"
-  # "Compute version"
+  "Lint"
+  "Type check"
+  "Contract / schema drift"
+  "Unit tests"
+  "Integration tests"
+  "End-to-end tests"
+  "Vulnerability scan"
+  "Compute version"
 )
 
 # ---------------------------------------------------------------------------

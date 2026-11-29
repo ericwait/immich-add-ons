@@ -1,43 +1,14 @@
-<!--
-This index does not replace inline decision records — it exists only so a
-decision can be found without knowing which design doc holds it. Keep the
-table below in the same commit as the inline stamp it points to; a decision
-recorded here but not there (or vice versa) is a broken link waiting to be
-noticed the hard way.
--->
-
 # Decisions index
 
-This project has no separate decision-log format. Decisions are recorded
-**inline, where they're made** — in the design doc discussing the tradeoff,
-at the exact point of relevance — stamped like this:
-
-```text
-(decision YYYY-MM-DD, #issue)
-```
-
-When a later decision replaces an earlier one, the new entry says so
-explicitly, in place:
-
-```text
-(decision YYYY-MM-DD, #issue) This supersedes the 2024-02-01 decision to
-[FILL: what changed and why].
-```
-
-The stamp and the reasoning live together, in context, so a reader hits the
-decision exactly where they'd otherwise ask "wait, why is it built this
-way?" This index exists only to make those stamps *discoverable* without
-grepping every design doc.
-
-## Rule
-
-Adding an inline decision stamp means adding a row below, in the same commit.
-An index row with no matching stamp, or a stamp with no matching row, means
-someone skipped half the rule.
+Inline decision stamps live at their point of relevance in `docs/design/` and
+are indexed here in the same commit.
 
 ## Index
 
 | Date | Decision (one line) | Recorded in | Status |
 | --- | --- | --- | --- |
-| 2024-01-01 | *(example, delete me)* Adopt trunk-based branching with `develop` as the integration branch | [../../CLAUDE.md](../../CLAUDE.md) | active |
-| [FILL: YYYY-MM-DD] | [FILL: one-line decision] | [FILL: path to doc] | [FILL: active / superseded by YYYY-MM-DD] |
+| 2026-11-29 | Modular suite in one Python + React/TS repo and container | [../design/Architecture.md](../design/Architecture.md) | active |
+| 2026-11-29 | Immich REST API first + SQLite add-on store + `IMMICH_PATH_MAP` mounts | [../design/Architecture.md](../design/Architecture.md) | active |
+| 2026-11-29 | Per-user Immich login token passthrough via `HttpOnly` cookie + worker API key | [../design/Architecture.md](../design/Architecture.md) | active |
+| 2026-11-29 | Mandatory XMP sidecar write-back (`<basename>.xmp` + existing `<originalPath>.xmp`) via pure-Python `lxml` | [../design/Architecture.md](../design/Architecture.md) | active |
+| 2026-11-29 | Reuse Immich ML endpoint and `POST /api/faces` for v0.2.0 video face recognition | [../design/Architecture.md](../design/Architecture.md) | active |
