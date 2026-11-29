@@ -8,7 +8,8 @@ services:
     ports:
       - "8080:8080"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       - IMMICH_URL=${IMMICH_URL:-http://immich_server:2283}
       - IMMICH_PATH_MAP=${IMMICH_PATH_MAP:-/external=/external,/data/library=/data/library,/external_video=/external_video}
