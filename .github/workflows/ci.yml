@@ -72,7 +72,7 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "web/package-lock.json"
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: npm --prefix web ci
       - run: just lint
@@ -88,7 +88,7 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "web/package-lock.json"
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: npm --prefix web ci
       - run: just typecheck
@@ -99,7 +99,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: just check-drift
 
@@ -114,7 +114,7 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "web/package-lock.json"
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: npm --prefix web ci
       - run: just test unit
@@ -126,7 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: just test integration
 
@@ -173,7 +173,7 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: "web/package-lock.json"
-      - uses: extractions/setup-just@v2
+      - uses: extractions/setup-just@v4
       - run: uv sync --locked
       - run: npm --prefix web ci
       - run: just test e2e
