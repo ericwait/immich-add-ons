@@ -7,7 +7,7 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 ARG VERSION=0.1.0
 LABEL org.opencontainers.image.title="immich-add-ons" \
       org.opencontainers.image.version="${VERSION}" \
